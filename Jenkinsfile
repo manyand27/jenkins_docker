@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = 'naveen04jan/my-python-app3'
+       DOCKER_IMAGE = 'manyand/my-python-app3'
         IMAGE_TAG = 'latest'
         CONTAINER_NAME = 'my-python-container'
         APP_PORT = '5000'
@@ -46,50 +46,21 @@ pipeline {
                             passwordVariable: 'DOCKER_TOKEN'
                         )
                     ]) {
-                        powershell '''
-                            $ErrorActionPreference = "Stop"
+                powershell '''
+                    $ErrorActionPreference = "Stop"
 
-                            New-Item -ItemType Directory `
-                                -Force -Path $env:DOCKER_CONFIG | Out-Null
+                    New-Item -ItemType Directory -Force `
+                        -Path $env:DOCKER_CONFIG | Out-Null
 
-                            $cleanUser = $env:DOCKER_USER.Trim()
-                            $cleanToken = $env:DOCKER_TOKEN.Trim()
+                    $env:DOCKER_TOKEN |
+                        docker login -u $env:DOCKER_USER --password-stdin
 
-                            if ([string]::IsNullOrWhiteSpace($cleanUser) -or [string]::IsNullOrWhiteSpace($cleanToken)) {
-                                throw "DOCKER_USER or DOCKER_TOKEN is empty"
-                            }
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Docker Hub login failed"
+                    }
 
-                            $psi = New-Object System.Diagnostics.ProcessStartInfo
-                            $psi.FileName = "docker.exe"
-                            $psi.Arguments = "--config `"$env:DOCKER_CONFIG`" login -u `"$cleanUser`" --password-stdin"
-                            $psi.UseShellExecute = $false
-                            $psi.RedirectStandardInput = $true
-                            $psi.RedirectStandardOutput = $true
-                            $psi.RedirectStandardError = $true
-                            $psi.CreateNoWindow = $true
-
-                            $p = New-Object System.Diagnostics.Process
-                            $p.StartInfo = $psi
-
-                            [void]$p.Start()
-
-                            $bytes = [System.Text.Encoding]::UTF8.GetBytes($cleanToken + "`n")
-                            $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
-                            $p.StandardInput.Close()
-
-                            $output = $p.StandardOutput.ReadToEnd()
-                            $errorOutput = $p.StandardError.ReadToEnd()
-                            $p.WaitForExit()
-
-                            Write-Host $output
-
-                            if ($p.ExitCode -ne 0) {
-                                Write-Host $errorOutput
-                                throw "DockerHub login failed"
-                            }
-
-                            Write-Host "DockerHub login successful"
-                        '''
+                    Write-Host "Docker Hub login successful"
+                '''
                     }
                 }
             }
@@ -97,15 +68,15 @@ pipeline {
 
         // Stage 4: Push Docker Image
         stage('Push Image') {
-            steps {
-                withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
-                    bat '''
-                        docker push %DOCKER_IMAGE%:%IMAGE_TAG%
-                    '''
-                }
-            }
+    steps {
+        withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
+            bat '''
+                docker push %DOCKER_IMAGE%:%IMAGE_TAG%
+                if errorlevel 1 exit /b 1
+            '''
         }
-
+    }
+}
         // Stage 5: Deploy Container
         stage('Deploy Container') {
             steps {
@@ -146,3 +117,4 @@ pipeline {
         }
     }
 }
+
