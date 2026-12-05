@@ -22,10 +22,8 @@ pipeline {
 
         stage('Docker Environment Check') {
             steps {
-                powershell '''
-                    docker --version
-                    docker info --format "{{.ServerVersion}}"
-                '''
+                bat 'docker --version'
+                bat 'docker info'
             }
         }
 
@@ -40,8 +38,6 @@ pipeline {
                         )
                     ]) {
                         powershell '''
-                            $ErrorActionPreference = "Stop"
-
                             New-Item -ItemType Directory -Force `
                                 -Path $env:DOCKER_CONFIG | Out-Null
 
@@ -57,7 +53,7 @@ pipeline {
             }
         }
 
-        stage('Push Existing Image') {
+        stage('Push Image to Docker Hub') {
             steps {
                 withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
                     bat '''
@@ -80,7 +76,6 @@ pipeline {
                         %DOCKER_IMAGE%:%IMAGE_TAG%
 
                     if errorlevel 1 exit /b 1
-
                     docker ps
                 '''
             }
@@ -89,8 +84,7 @@ pipeline {
 
     post {
         success {
-            echo 'Tomcat image pushed successfully!'
-            echo 'Tomcat container deployed successfully!'
+            echo 'Tomcat image pushed and deployed successfully!'
         }
 
         failure {
@@ -104,7 +98,6 @@ pipeline {
                     rmdir /s /q "%WORKSPACE%\\.docker"
                 )
             '''
-            echo 'Pipeline execution completed.'
         }
     }
 }
