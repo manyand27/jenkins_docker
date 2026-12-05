@@ -11,37 +11,25 @@ pipeline {
 
     stages {
 
-        // Stage 1: Check Existing Docker Image
-        stage('Check Docker Image') {
+        stage('Check Existing Docker Image') {
             steps {
                 bat '''
-                    docker images
                     docker image inspect %DOCKER_IMAGE%:%IMAGE_TAG%
                     if errorlevel 1 exit /b 1
                 '''
             }
         }
 
-        // Stage 2: Docker Environment Check
         stage('Docker Environment Check') {
             steps {
                 powershell '''
-                    $ErrorActionPreference = "Stop"
-
-                    Write-Host "Windows User:"
-                    whoami
-
-                    Write-Host "Docker Version:"
                     docker --version
-
-                    Write-Host "Docker Engine:"
                     docker info --format "{{.ServerVersion}}"
                 '''
             }
         }
 
-        // Stage 3: Login to Docker Hub
-        stage('Login to DockerHub') {
+        stage('Login to Docker Hub') {
             steps {
                 withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
                     withCredentials([
@@ -61,18 +49,15 @@ pipeline {
                                 docker login -u $env:DOCKER_USER --password-stdin
 
                             if ($LASTEXITCODE -ne 0) {
-                                throw "Docker Hub login failed"
+                                throw "Docker login failed"
                             }
-
-                            Write-Host "Docker Hub login successful"
                         '''
                     }
                 }
             }
         }
 
-        // Stage 4: Push Existing Image
-        stage('Push Image') {
+        stage('Push Existing Image') {
             steps {
                 withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
                     bat '''
@@ -83,8 +68,7 @@ pipeline {
             }
         }
 
-        // Stage 5: Deploy Container
-        stage('Deploy Container') {
+        stage('Deploy Tomcat Container') {
             steps {
                 bat '''
                     docker stop %CONTAINER_NAME% 2>NUL
@@ -105,8 +89,8 @@ pipeline {
 
     post {
         success {
-            echo 'CI/CD Pipeline completed successfully!'
-            echo 'Existing Docker image pushed and container deployed.'
+            echo 'Tomcat image pushed successfully!'
+            echo 'Tomcat container deployed successfully!'
         }
 
         failure {
@@ -115,6 +99,7 @@ pipeline {
 
         always {
             bat '''
+                docker logout
                 if exist "%WORKSPACE%\\.docker" (
                     rmdir /s /q "%WORKSPACE%\\.docker"
                 )
