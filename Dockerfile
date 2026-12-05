@@ -1,17 +1,13 @@
-# Use official Python image as base
-FROM python:3.11-slim
 
-# Set working directory
-WORKDIR /app
+# Use official Tomcat image
+FROM tomcat:10.1
 
-# Copy files into container
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Copy application HTML file into Tomcat ROOT directory
+COPY index.html /usr/local/tomcat/webapps/ROOT/index.html
 
-COPY app.py .
+# Expose Tomcat port
+EXPOSE 8080
 
-# Expose port
-EXPOSE 5000
+# Start Tomcat server
+CMD ["catalina.sh", "run"]
 
-# Run application
-CMD ["python", "app.py"]
