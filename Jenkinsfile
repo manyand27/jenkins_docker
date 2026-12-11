@@ -30,7 +30,13 @@ pipeline {
                 bat 'docker info'
             }
         }
-
+    stage('Build Docker Image') {
+    steps {
+        bat '''
+            docker build -t maanu27/tomcat-web-app9:latest .
+        '''
+    }
+}
         stage('Login to Docker Hub') {
             steps {
                 withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
