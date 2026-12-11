@@ -11,14 +11,18 @@ pipeline {
 
     stages {
 
-        stage('Check Existing Docker Image') {
-            steps {
-                bat '''
-                    docker image inspect %DOCKER_IMAGE%:%IMAGE_TAG%
-                    if errorlevel 1 exit /b 1
-                '''
-            }
-        }
+     stage('Check Existing Docker Image') {
+    steps {
+        bat '''
+            docker image inspect maanu27/tomcat-web-app9:latest
+            if errorlevel 1 (
+                echo Docker image does not exist locally.
+            ) else (
+                echo Docker image already exists.
+            )
+        '''
+    }
+}
 
         stage('Docker Environment Check') {
             steps {
