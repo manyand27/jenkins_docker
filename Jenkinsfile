@@ -11,66 +11,49 @@ pipeline {
 
     stages {
 
-     stage('Check Existing Docker Image') {
-    steps {
-        bat '''
-            docker image inspect maanu27/tomcat-web-app9:latest
-            if errorlevel 1 (
-                echo Docker image does not exist locally.
-            ) else (
-                echo Docker image already exists.
-            )
-        '''
-    }
-}
-
         stage('Docker Environment Check') {
             steps {
                 bat 'docker --version'
                 bat 'docker info'
             }
         }
-    stage('Build Docker Image') {
-    steps {
-        bat '''
-            docker build -t maanu27/tomcat-web-app9:latest .
-        '''
-    }
-}
+
+        stage('Build Docker Image') {
+            steps {
+                bat '''
+                    docker build -t %DOCKER_IMAGE%:%IMAGE_TAG% .
+                    if errorlevel 1 exit /b 1
+                '''
+            }
+        }
+
         stage('Login to Docker Hub') {
             steps {
-                withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
-                    withCredentials([
-                        usernamePassword(
-                            credentialsId: 'dockerhub-credentials',
-                            usernameVariable: 'DOCKER_USER',
-                            passwordVariable: 'DOCKER_TOKEN'
-                        )
-                    ]) {
-                        powershell '''
-                            New-Item -ItemType Directory -Force `
-                                -Path $env:DOCKER_CONFIG | Out-Null
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    powershell '''
+                        $env:DOCKER_TOKEN |
+                            docker login -u $env:DOCKER_USER --password-stdin
 
-                            $env:DOCKER_TOKEN |
-                                docker login -u $env:DOCKER_USER --password-stdin
-
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Docker login failed"
-                            }
-                        '''
-                    }
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker login failed"
+                        }
+                    '''
                 }
             }
         }
 
         stage('Push Image to Docker Hub') {
             steps {
-                withEnv(["DOCKER_CONFIG=${env.WORKSPACE}\\.docker"]) {
-                    bat '''
-                        docker push %DOCKER_IMAGE%:%IMAGE_TAG%
-                        if errorlevel 1 exit /b 1
-                    '''
-                }
+                bat '''
+                    docker push %DOCKER_IMAGE%:%IMAGE_TAG%
+                    if errorlevel 1 exit /b 1
+                '''
             }
         }
 
@@ -102,12 +85,7 @@ pipeline {
         }
 
         always {
-            bat '''
-                docker logout
-                if exist "%WORKSPACE%\\.docker" (
-                    rmdir /s /q "%WORKSPACE%\\.docker"
-                )
-            '''
+            bat 'docker logout'
         }
     }
 }
